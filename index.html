@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Escape: City Survival</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="game-container">
+    <canvas id="webgl-canvas"></canvas>
+    <div id="vignette-overlay"></div>
+    <div id="speed-lines-overlay"></div>
+    <div id="overdrive-border-overlay"></div>
+    <div id="damage-flash-overlay"></div>
+  </div>
+
+  <!-- In-Game Cyberpunk HUD -->
+  <div id="hud" class="hud-layer hidden">
+    <!-- Top Left: Stats & Zone -->
+    <div class="hud-panel hud-top-left">
+      <div class="hud-stat-box score-box">
+        <div class="stat-label">SCORE</div>
+        <div class="stat-value" id="hud-score">000000</div>
+      </div>
+      <div class="hud-stat-box distance-box">
+        <div class="stat-label">DISTANCE</div>
+        <div class="stat-value" id="hud-distance">0 <span class="unit">M</span></div>
+      </div>
+      <div class="hud-stat-box combo-box" id="hud-combo-box">
+        <div class="stat-label">COMBO</div>
+        <div class="stat-value" id="hud-combo">x1.0</div>
+      </div>
+      <div class="hud-zone-pill" id="hud-zone-badge">
+        <span class="zone-icon">◈</span>
+        <span id="hud-zone-name">NEON CITY</span>
+      </div>
+    </div>
+
+    <!-- Top Right: Health, Overdrive, Crystals -->
+    <div class="hud-panel hud-top-right">
+      <!-- Lives Container -->
+      <div class="lives-container" id="hud-lives">
+        <div class="life-node active" id="life-1"><span class="life-core"></span></div>
+        <div class="life-node active" id="life-2"><span class="life-core"></span></div>
+        <div class="life-node active" id="life-3"><span class="life-core"></span></div>
+      </div>
+
+      <!-- Overdrive Meter -->
+      <div class="overdrive-container">
+        <div class="overdrive-header">
+          <span class="stat-label">NEON OVERDRIVE</span>
+          <span class="stat-pct" id="overdrive-pct">0%</span>
+        </div>
+        <div class="overdrive-bar-track">
+          <div class="overdrive-bar-fill" id="overdrive-fill"></div>
+          <div class="overdrive-bar-glow" id="overdrive-glow"></div>
+        </div>
+        <div class="overdrive-prompt hidden" id="overdrive-prompt">
+          <span class="blink">[E] / [TAP] OVERDRIVE READY!</span>
+        </div>
+      </div>
+
+      <!-- Crystal Counter -->
+      <div class="crystal-counter">
+        <span class="crystal-icon">◆</span>
+        <span id="hud-crystals">0</span>
+      </div>
+    </div>
+
+    <!-- Center Floating Action Notifications -->
+    <div id="floating-notifications" class="floating-notifications"></div>
+
+    <!-- Speed / Velocity Widget -->
+    <div class="hud-bottom-left">
+      <div class="speedometer">
+        <span class="speed-val" id="hud-speed">120</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+      <div class="dash-cooldown-widget">
+        <div class="dash-icon">⚡ DASH</div>
+        <div class="dash-bar"><div class="dash-fill" id="dash-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Desktop Key Hints / Pause Button -->
+    <div class="hud-top-center">
+      <button id="btn-pause-toggle" class="btn-icon" title="Pause Game (ESC / P)">⏸</button>
+    </div>
+
+    <!-- Bottom Desktop Controls Info -->
+    <div class="hud-desktop-hints" id="desktop-hints">
+      <span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>◄</kbd><kbd>►</kbd> Move</span>
+      <span><kbd>SPACE</kbd> Jump</span>
+      <span><kbd>SHIFT</kbd> Dash</span>
+      <span><kbd>E</kbd> Overdrive</span>
+    </div>
+  </div>
+
+  <!-- On-Screen Virtual Mobile Controls -->
+  <div id="mobile-controls" class="mobile-controls-layer hidden">
+    <!-- Left / Right Directional Controls -->
+    <div class="mobile-group mobile-dpad">
+      <button class="mobile-btn touch-btn" id="m-btn-left" aria-label="Move Left">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/></svg>
+      </button>
+      <button class="mobile-btn touch-btn" id="m-btn-right" aria-label="Move Right">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+      </button>
+    </div>
+
+    <!-- Action Buttons (Jump, Dash, Overdrive) -->
+    <div class="mobile-group mobile-actions">
+      <button class="mobile-btn touch-btn action-btn-overdrive hidden" id="m-btn-overdrive" aria-label="Neon Overdrive">
+        <span>⚡</span>
+        <small>OVERDRIVE</small>
+      </button>
+      <button class="mobile-btn touch-btn action-btn-dash" id="m-btn-dash" aria-label="Dash">
+        <span>»»</span>
+        <small>DASH</small>
+      </button>
+      <button class="mobile-btn touch-btn action-btn-jump" id="m-btn-jump" aria-label="Jump">
+        <span>▲</span>
+        <small>JUMP</small>
+      </button>
+    </div>
+  </div>
+
+  <!-- Start / Main Menu Screen -->
+  <div id="menu-screen" class="menu-overlay">
+    <div class="cyber-card main-menu-card">
+      <div class="cyber-glitch-title" data-text="NEON ESCAPE">NEON ESCAPE</div>
+      <div class="cyber-subtitle">CITY SURVIVAL 2088</div>
+
+      <!-- Developer Name Badge -->
+      <div class="developer-badge">
+        <span class="dev-label">DEVELOPED BY</span>
+        <span class="dev-name">ABDUL HADI</span>
+      </div>
+
+      <div class="high-score-banner">
+        <span class="badge">BEST RUN</span>
+        <span id="menu-high-score">0 PTS</span>
+        <span class="divider">|</span>
+        <span id="menu-best-dist">0 M</span>
+      </div>
+
+      <!-- Quick How to Play Instructions Panel -->
+      <div class="quick-instructions-box">
+        <div class="qi-header">⚡ QUICK CONTROLS & HOW TO PLAY</div>
+        <div class="qi-grid">
+          <div class="qi-item"><kbd>A</kbd>/<kbd>D</kbd> or <kbd>◄</kbd><kbd>►</kbd> <span>Steer Lanes</span></div>
+          <div class="qi-item"><kbd>SPACE</kbd> <span>Jump / Leap</span></div>
+          <div class="qi-item"><kbd>SHIFT</kbd> <span>Sonic Dash</span></div>
+          <div class="qi-item"><kbd>E</kbd> <span>Neon Overdrive</span></div>
+        </div>
+        <div class="qi-tips">
+          <span>◆ Collect <strong>Crystals</strong> for Overdrive & Combo</span>
+          <span>⚠️ Dodge <strong>Cars, Laser Gates & Drones</strong></span>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-play" class="cyber-btn primary-btn pulse-glow">
+          <span class="btn-glitch"></span>
+          <span class="btn-text">START ESCAPE</span>
+        </button>
+        <button id="btn-how-to-play" class="cyber-btn secondary-btn">
+          <span class="btn-text">FULL GAME GUIDE</span>
+        </button>
+        <button id="btn-achievements" class="cyber-btn secondary-btn">
+          <span class="btn-text">ACHIEVEMENTS</span>
+        </button>
+        <button id="btn-settings" class="cyber-btn secondary-btn">
+          <span class="btn-text">SETTINGS</span>
+        </button>
+      </div>
+
+      <div class="menu-footer">
+        <span>PRESS <kbd>SPACE</kbd> OR CLICK TO START</span>
+        <div class="menu-dev-credit">Game Design & Development by <strong>Abdul Hadi</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="how-to-play-modal" class="modal-overlay hidden">
+    <div class="cyber-card modal-card">
+      <div class="modal-header">
+        <h2>HOW TO SURVIVE - FULL GUIDE</h2>
+        <button class="btn-close-modal" id="btn-close-htp">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-grid">
+          <div class="guide-item">
+            <div class="guide-icon">🎮</div>
+            <div class="guide-desc">
+              <strong>DESKTOP & MOBILE CONTROLS</strong>
+              <p>
+                <strong>Desktop:</strong> <kbd>A</kbd>/<kbd>D</kbd> or <kbd>◄</kbd><kbd>►</kbd> to change lanes, <kbd>SPACE</kbd> to jump over low lasers & road pits, <kbd>SHIFT</kbd> to Dash forward, <kbd>E</kbd> to activate Overdrive.<br>
+                <strong>Mobile:</strong> Use the on-screen Left/Right touch D-pad, Jump, Dash, and Overdrive buttons (or swipe left, right, up, down).
+              </p>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon">◆</div>
+            <div class="guide-desc">
+              <strong>ENERGY CRYSTALS & COMBOS</strong>
+              <p>Collect glowing energy crystals to boost your score and fill your Neon Overdrive meter. Consecutive crystal pickups build your combo multiplier up to <strong>x4.0</strong>!</p>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon">⚡</div>
+            <div class="guide-desc">
+              <strong>NEON OVERDRIVE (SPECIAL POWER)</strong>
+              <p>Charge the meter by collecting crystals (+10%), jumping (+5%), dodging close to hazards (+15% Perfect Dodge), and smashing drones (+20%). At <strong>100%</strong>, press <kbd>E</kbd> or tap Overdrive to gain 8 seconds of hyper-speed, invulnerability, and smash every obstacle in your path!</p>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon">⚠️</div>
+            <div class="guide-desc">
+              <strong>HAZARDS & DRONE ATTACKS</strong>
+              <p>Watch out for abandoned police cruisers, low/high laser gates, steel roadblocks, and falling debris. Security Hunter Drones will target you with red laser beams and dive attack! You have 3 lives—hitting hazards removes 1 life, while falling into road gaps causes instant elimination.</p>
+            </div>
+          </div>
+          <div class="guide-item">
+            <div class="guide-icon">🌆</div>
+            <div class="guide-desc">
+              <strong>5 PROGRESSIVE COLLAPSING ZONES</strong>
+              <p>Every 30 seconds the collapse intensifies with increased speed and drone attacks! Survive across <strong>Neon City</strong>, <strong>Industrial District</strong>, <strong>Underground Tunnel</strong>, <strong>Collapsing Highway</strong>, and <strong>Cyberpunk Downtown</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="cyber-btn primary-btn" id="btn-htp-got-it">LET'S PLAY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements Modal -->
+  <div id="achievements-modal" class="modal-overlay hidden">
+    <div class="cyber-card modal-card">
+      <div class="modal-header">
+        <h2>SURVIVAL ACHIEVEMENTS</h2>
+        <button class="btn-close-modal" id="btn-close-achievements">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="achievements-list" id="achievements-list">
+          <!-- Populated dynamically by StorageManager -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="cyber-btn primary-btn" id="btn-achievements-close">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="cyber-card modal-card">
+      <div class="modal-header">
+        <h2>SYSTEM SETTINGS</h2>
+        <button class="btn-close-modal" id="btn-close-settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-group">
+          <label>MASTER VOLUME</label>
+          <input type="range" id="setting-master-vol" min="0" max="100" value="80" />
+        </div>
+        <div class="settings-group">
+          <label>MUSIC VOLUME</label>
+          <input type="range" id="setting-music-vol" min="0" max="100" value="70" />
+        </div>
+        <div class="settings-group">
+          <label>SFX VOLUME</label>
+          <input type="range" id="setting-sfx-vol" min="0" max="100" value="85" />
+        </div>
+        <div class="settings-group">
+          <label>GRAPHICS QUALITY</label>
+          <div class="quality-selector">
+            <button class="quality-btn" data-quality="low">LOW</button>
+            <button class="quality-btn" data-quality="medium">MEDIUM</button>
+            <button class="quality-btn active" data-quality="high">HIGH (BLOOM)</button>
+          </div>
+        </div>
+        <div class="settings-group">
+          <label>TOUCH CONTROLS</label>
+          <div class="toggle-control">
+            <input type="checkbox" id="setting-force-touch" />
+            <label for="setting-force-touch">Always Show On-Screen Controls</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="cyber-btn primary-btn" id="btn-settings-save">SAVE & CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Menu Screen -->
+  <div id="pause-screen" class="menu-overlay hidden">
+    <div class="cyber-card pause-card">
+      <div class="cyber-glitch-title" style="font-size: 2.2rem;">SYSTEM PAUSED</div>
+      <div class="developer-tag" style="margin-bottom: 1.2rem;">
+        <span class="dev-label">DEVELOPED BY</span> <span class="dev-name">ABDUL HADI</span>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-resume" class="cyber-btn primary-btn">
+          <span class="btn-text">RESUME ESCAPE</span>
+        </button>
+        <button id="btn-pause-restart" class="cyber-btn secondary-btn">
+          <span class="btn-text">RESTART RUN</span>
+        </button>
+        <button id="btn-pause-menu" class="cyber-btn secondary-btn">
+          <span class="btn-text">MAIN MENU</span>
+        </button>
+      </div>
+      <div class="menu-footer" style="margin-top: 1.2rem;">
+        <div class="menu-dev-credit">Neon Escape by <strong>Abdul Hadi</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="game-over-screen" class="menu-overlay hidden">
+    <div class="cyber-card game-over-card">
+      <div class="game-over-title">SIGNAL LOST</div>
+      <div class="game-over-subtitle" id="game-over-reason">CRITICAL COLLISION</div>
+
+      <div class="game-over-stats-grid">
+        <div class="go-stat-cell highlight-cell">
+          <span class="go-label">FINAL SCORE</span>
+          <span class="go-val" id="go-score">000,000</span>
+        </div>
+        <div class="go-stat-cell">
+          <span class="go-label">DISTANCE ESCAPED</span>
+          <span class="go-val" id="go-distance">0 M</span>
+        </div>
+        <div class="go-stat-cell">
+          <span class="go-label">CRYSTALS HARVESTED</span>
+          <span class="go-val" id="go-crystals">0</span>
+        </div>
+        <div class="go-stat-cell">
+          <span class="go-label">MAX COMBO</span>
+          <span class="go-val" id="go-combo">x1.0</span>
+        </div>
+        <div class="go-stat-cell">
+          <span class="go-label">ZONE REACHED</span>
+          <span class="go-val" id="go-zone">NEON CITY</span>
+        </div>
+        <div class="go-stat-cell" id="go-high-score-box">
+          <span class="go-label">ALL-TIME BEST</span>
+          <span class="go-val" id="go-best-score">000,000</span>
+        </div>
+      </div>
+
+      <div id="go-new-record" class="new-record-banner hidden">
+        ★ NEW ALL-TIME HIGH SCORE! ★
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-restart" class="cyber-btn primary-btn pulse-glow">
+          <span class="btn-text">RESTART RUN (SPACE)</span>
+        </button>
+        <button id="btn-go-menu" class="cyber-btn secondary-btn">
+          <span class="btn-text">MAIN MENU</span>
+        </button>
+      </div>
+
+      <div class="menu-footer" style="margin-top: 1.2rem;">
+        <div class="menu-dev-credit">Game Created by <strong>Abdul Hadi</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
